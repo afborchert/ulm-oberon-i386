@@ -1,4 +1,4 @@
-Ulm's Oberon System is Copyright by Andreas F. Borchert and others.
+Ulm Oberon System is Copyright by Andreas F. Borchert and others.
 You may use and distribute it under the terms of the GPL. See the file
 COPYING for details.
 
@@ -9,4 +9,13 @@ Manual pages are to be found in the man subdirectory.
 Online documentation is available at
    http://www.mathematik.uni-ulm.de/oberon/
 
-Contact address: oberon@mathematik.uni-ulm.de
+Contact address: oberon AT andreas HYPHEN borchert DOT de
+
+Note:
+
+This is a historic system from 2005 which has been minimally fixed
+to run under modern Linux systems. It works and survives the
+steady-state-test but you will get warnings by ld about segments
+with "RWX permissions".
+
+It is otherwise identical to the historic release 0.8.10.
