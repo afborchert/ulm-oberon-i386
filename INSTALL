@@ -1,5 +1,5 @@
-Installation Instructions for Ulm's Oberon Library and the included
-Compiler for the Intel Architecture.
+Installation Instructions for Ulm Oberon Library and the included
+Compiler for the Intel 386 Architecture.
 
 Warning: This is alpha software. Some components of this package have
 not been extensively tested, some of them are just plain experimental
@@ -119,11 +119,7 @@ To compile your own programs do the following:
     an executable binary that is named after the main module is stored
     into the current directory.
 
-Please send bug reports and feature requests to
-oberon@mathematik.uni-ulm.de.  If the request is purely specific
-to the Linux/i386 platform you may as well send the mail to
-ehrhardt@mathematik.uni-ulm.de. Sending spams (unsolicited commercial
-emails, bulk emails, viruses or other junk) to these addresses is
-prohibited.
+Please send bug reports and feature requests to the email address
+given in the README file.
 
-Andreas Borchert and Christian Ehrhardt
+Andreas F. Borchert and Christian Ehrhardt

@@ -3,7 +3,7 @@ In both cases, you can configure whether you are going for speed (at the
 cost of more memory) or for less memory usage (at the cost of a longer
 compilation time).
 
-Ulm's Oberon Library uses a copying garbage collection (see SysStorage)
+Ulm Oberon Library uses a copying garbage collection (see SysStorage)
 whose runtime is linearly dependent on the amount of living objects.
 This means that the garbage collection does not take longer if you
 postpone it for some time. You need just more memory.
@@ -16,7 +16,7 @@ useful for very small applications. Applications like obload or cdbd
 would take forever with an intensity of 0 because they would be more
 busy with an endless number of garbage collections than anything else.
 
-By default, cdbd uses an intensity of 9 and obload uses an intensity of 8.
+By default, cdbd uses an intensity of 9 and obload uses an intensity of 7.
 This has been optimized for maximum speed on a Linux box with sufficient
 memory. Unfortunately this does not work well for configurations with
 less than 1 GB of memory as the system would quickly be mainly busy
