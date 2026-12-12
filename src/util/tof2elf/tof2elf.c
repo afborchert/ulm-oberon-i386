@@ -48,25 +48,24 @@ typedef struct scntbl {
 	size_t off;
 } scntbl;
 
+struct scntbl shstrings;
 struct scntbl strings;
 
 static FILE* in; /* input text in TOF */
 static char* cmdname;
 #define LINESIZE 1024
 
-size_t newstr (char * s) {
-	size_t ret;
-	Elf_Data * data;
+static int force_rw = 1; /* treat read-only data blocks as writable */
 
-	ret = strings.off;
-	data = elf_newdata (strings.scn);
-	data->d_buf = strdup(s);
+size_t newstr (struct scntbl *tbl, char *s) {
+	size_t ret = tbl->off;
+	Elf_Data *data = elf_newdata (tbl->scn);
+	data->d_buf = strdup (s);
 	data->d_type = ELF_T_BYTE;
-	data->d_size = strlen(s)+1;
-	data->d_align = 0;
+	data->d_size = strlen (s) + 1;
+	data->d_align = 1;
 	data->d_off = ret;
-/*	data->d_version; */
-	strings.off += data->d_size;
+	tbl->off += data->d_size;
 	return ret;
 }
 
@@ -87,7 +86,7 @@ int newsym (int index, int section, int value) {
 	data->d_type = ELF_T_SYM;
 	data->d_off = syms.off;
 	data->d_size = sizeof (Elf32_Sym);
-	data->d_align = 0;
+	data->d_align = 4;
 /*	data->d_version; */
 	syms.off += data->d_size;
 	return data->d_off / sizeof (Elf32_Sym);
@@ -97,7 +96,7 @@ void initscn (Elf_Scn * scn, char * name, int type, int flags, int link, int inf
 	Elf32_Shdr * shdr;
 	shdr = elf32_getshdr (scn);
 	if (name)
-		shdr->sh_name = newstr (name);
+		shdr->sh_name = newstr (&shstrings, name);
 	shdr->sh_type = type;
 	shdr->sh_flags = flags;
 	shdr->sh_addr = 0;
@@ -110,7 +109,7 @@ void scnname (Elf_Scn * scn, char * name)
 {
 	Elf32_Shdr * shdr;
 	shdr = elf32_getshdr (scn);
-	shdr->sh_name = newstr (name);
+	shdr->sh_name = newstr (&shstrings, name);
 }
 
 struct scntbl * relocscn (Elf * elf, int index) {
@@ -133,7 +132,7 @@ void newreloc (struct scntbl * tbl, char * sym, int off, int add) {
 	int idx;
 
 	/* This is probably broken for local symbols */
-	idx = newsym (newstr(sym), SHN_UNDEF, 0);
+	idx = newsym (newstr(&strings, sym), SHN_UNDEF, 0);
 
 	rel = malloc (sizeof (Elf32_Rel));
 	rel->r_offset = off;
@@ -142,7 +141,7 @@ void newreloc (struct scntbl * tbl, char * sym, int off, int add) {
 	data->d_buf = rel;
 	data->d_type = ELF_T_REL;
 	data->d_size = sizeof (Elf32_Rel);
-	data->d_align = 0;
+	data->d_align = 4;
 	data->d_off = tbl->off;
 	tbl->off += data->d_size;
 }
@@ -167,7 +166,7 @@ void addblock (Elf * elf) {
 			break;
 		name = malloc (strlen(line) * sizeof (char));
 		sscanf (line+5, "%s %d", name, &val);
-		newsym (newstr (name), elf_ndxscn (scn), val);
+		newsym (newstr (&strings, name), elf_ndxscn (scn), val);
 	}
 	while (1) {
 		if (line[0] != 'R' || line[1] != 'E' || line[2] != 'L')
@@ -187,6 +186,8 @@ void addblock (Elf * elf) {
 		}
 	}
 	flags = 0;
+        if (force_rw && line[2] != 'x' && line[1] != 'w')
+	        line[1] = 'w'; /* work-around for wrongly-generated tof files */
 	if (line[1] == 'w')
 		flags |= SHF_WRITE;
 	if (line[2] == 'x')
@@ -201,8 +202,6 @@ void addblock (Elf * elf) {
 	type = SHT_PROGBITS;
 	if (!datalen)
 		type = SHT_NOBITS;
-	if (!datalen && !memlen)
-		type = SHT_NULL;
 	if (memlen != 0)
 		flags |= SHF_ALLOC;
 	bss = 0;
@@ -234,7 +233,7 @@ void addblock (Elf * elf) {
 		/* others */
 		name = ".private";
 	}
-	initscn (scn, name, type, flags, SHN_UNDEF, 0, memlen);
+	initscn (scn, name, type, flags, SHN_UNDEF, 0, 0);
 	if (rel) {
 		buf = malloc (1 + strlen (".rel") + strlen (name));
 		strcpy (buf, ".rel");
@@ -266,7 +265,7 @@ void addblock (Elf * elf) {
 		data->d_type = ELF_T_BYTE;
 		data->d_off = 0;
 		data->d_size = i;
-		data->d_align = align;
+		data->d_align = align > 0? align: 1; /* must be a power of 2 */
 	} else {
 		data = elf_newdata (scn);
 		data->d_buf = NULL;
@@ -328,26 +327,34 @@ int main (int argc, char ** argv) {
 	elf_version (EV_CURRENT);
 	elf = elf_begin (fd, ELF_C_WRITE, NULL);
 	ehdr = elf32_newehdr (elf);
-/*	ehdr->e_type = ET_REL; */
+	ehdr->e_type = ET_REL;
+        ehdr->e_ident[EI_DATA] = ELFDATA2LSB;
 	ehdr->e_machine = EM_386;
 	ehdr->e_version = EV_CURRENT;
 	ehdr->e_entry = 0;
 	/* ehdr->e_flags: No need to set flags. */
 
-	/* String Table */
-	scn = elf_newscn(elf);
-	strings.off = 0;
-	strings.scn = scn;
+	/* section header string table */
+	scn = elf_newscn (elf);
+	shstrings.off = 0;
+	shstrings.scn = scn;
 	ehdr->e_shstrndx = elf_ndxscn (scn);
-	newstr ("");
+	newstr (&shstrings, "");
+	initscn (scn, ".shstrtab", SHT_STRTAB, 0, SHN_UNDEF, 0, 0);
+
+        /* symbol string table */
+        scn = elf_newscn (elf);
+        strings.off = 0;
+        strings.scn = scn;
+        newstr (&strings, "");
 	initscn (scn, ".strtab", SHT_STRTAB, 0, SHN_UNDEF, 0, 0);
 
-	/* Symbol table */
+	/* symbol table */
 	scn = elf_newscn(elf);
 	syms.off = 0;
 	syms.scn = scn;
-	initscn (scn, ".symtab", SHT_SYMTAB, 0, ehdr->e_shstrndx,
-                 0, sizeof (Elf32_Sym));
+	initscn (scn, ".symtab", SHT_SYMTAB, 0,
+                elf_ndxscn (strings.scn), 1, sizeof (Elf32_Sym));
 	newsym (0, 0, 0);
 
 	/* data */
@@ -363,7 +370,11 @@ int main (int argc, char ** argv) {
 		}
 		addblock (elf);
 	}
-	elf_update (elf, ELF_C_WRITE);
+	if (elf_update (elf, ELF_C_WRITE) < 0) {
+                fprintf (stderr, "%s: elf_update: %s\n",
+                        cmdname, elf_errmsg (-1));
+                return 1;
+        }
 	elf_end (elf);
 	return 0;
 }
