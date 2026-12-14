@@ -53,7 +53,12 @@ Stage1Dir := $(Root)/stage1
 Stage2Dir := $(Root)/stage2
 
 .PHONY:	install
-install: installbin installman installsrc installvar installetc installrc
+install: scriptsdir \
+	installbin installman installsrc installvar installetc installrc
+
+.PHONY:	scriptsdir
+scriptsdir:
+	mkdir -p $(ScriptDir)
 
 .PHONY:	installsuse
 installsuse: install installsuseinit

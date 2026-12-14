@@ -26,16 +26,8 @@ less physical memory can be more or less deadlocked with swapping.
 
        make DestDir=$OBERON
 
-    (Note that you need libelf installed on your system. Otherwise
-    the compilation of tof2elf will fail. We have also noticed broken
-    libelf installations where tof2elf crashed immediately due to a
-    failed assertion within the libelf library. In case you are unable
-    to create a working tof2elf yourself, you can download a static
-    binary from
-       ftp://ftp.mathematik.uni-ulm.de/pub/soft/oberon/ulm/i386/tof2elf
-    using
-       make download_tof2elf
-    but be warned that this binary is larger than this entire package).
+    (Note that you will need libelf installed on your system.
+    This is the package libelf-dev under Debian.)
 
 (4) Start the Oberon Name Server. This is a simple directory service
     that is used by cdbd and its clients later. To start this server
